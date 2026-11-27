@@ -1,0 +1,988 @@
+<script>
+  let state = { assets: [], logs: [], users: [], nextId2026: "PSV-2026-11", nextId2025: "PSV-2025-32", sheetUrl: "#" };
+  let currentView = "dashboard";
+  let currentUser = null;
+  let userAccountsUnlocked = false;
+  const SESSION_KEY = "PERTSERV_AUTH_USER";
+
+  let pagination = {
+    inventory: { page: 1, pageSize: 10 },
+    logs: { page: 1, pageSize: 10 },
+    users: { page: 1, pageSize: 10 }
+  };
+
+  const ICONS = {
+    dashboard: '<svg class="w-5 h-5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>',
+    inventory: '<svg class="w-5 h-5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>',
+    logs: '<svg class="w-5 h-5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>',
+    users: '<svg class="w-5 h-5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>',
+    plus: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>',
+    edit: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>',
+    check: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+    login: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>',
+    sync: '<svg class="w-3.5 h-3.5 animate-spin shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>',
+    desktop: '<svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>',
+    laptop: '<svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h14a2 2 0 012 2v10H3V5zm-2 12h22v2a1 1 0 01-1 1H2a1 1 0 01-1-1v-2z"/></svg>',
+    badgeNew: '<svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+    recycle: '<svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>',
+    chevronLeft: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>',
+    chevronRight: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>'
+  };
+
+  window.onload = function() {
+    const saved = sessionStorage.getItem(SESSION_KEY);
+    if (saved) {
+      try {
+        currentUser = JSON.parse(saved);
+        enterAuthenticatedApp();
+      } catch (e) {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+    }
+  };
+
+  function renderPaginationBar(tableKey, totalItems, containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    const cfg = pagination[tableKey];
+    const totalPages = Math.max(1, Math.ceil(totalItems / cfg.pageSize));
+    if (cfg.page > totalPages) cfg.page = totalPages;
+    if (cfg.page < 1) cfg.page = 1;
+
+    const startIdx = totalItems === 0 ? 0 : (cfg.page - 1) * cfg.pageSize + 1;
+    const endIdx = Math.min(totalItems, cfg.page * cfg.pageSize);
+
+    let pageButtonsHtml = "";
+    const maxButtons = 5;
+    let startPage = Math.max(1, cfg.page - Math.floor(maxButtons / 2));
+    let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+    if (endPage - startPage + 1 < maxButtons) {
+      startPage = Math.max(1, endPage - maxButtons + 1);
+    }
+
+    const prevDisabled = cfg.page <= 1;
+    pageButtonsHtml += '<button onclick="changeTablePage(\'' + tableKey + '\', ' + (cfg.page - 1) + ')" ' + (prevDisabled ? 'disabled' : '') +
+      ' class="px-2.5 py-1.5 border rounded-[2px] flex items-center justify-center transition ' +
+      (prevDisabled ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">' +
+      ICONS.chevronLeft + '</button>';
+
+    if (startPage > 1) {
+      pageButtonsHtml += '<button onclick="changeTablePage(\'' + tableKey + '\', 1)" class="px-2.5 py-1 border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 rounded-[2px]">1</button>';
+      if (startPage > 2) {
+        pageButtonsHtml += '<span class="px-1 text-slate-400">...</span>';
+      }
+    }
+
+    for (let p = startPage; p <= endPage; p++) {
+      const isCurrent = p === cfg.page;
+      pageButtonsHtml += '<button onclick="changeTablePage(\'' + tableKey + '\', ' + p + ')" class="px-2.5 py-1 border rounded-[2px] font-semibold transition ' +
+        (isCurrent ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">' + p + '</button>';
+    }
+
+    if (endPage < totalPages) {
+      if (endPage < totalPages - 1) {
+        pageButtonsHtml += '<span class="px-1 text-slate-400">...</span>';
+      }
+      pageButtonsHtml += '<button onclick="changeTablePage(\'' + tableKey + '\', ' + totalPages + ')" class="px-2.5 py-1 border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 rounded-[2px]">' + totalPages + '</button>';
+    }
+
+    const nextDisabled = cfg.page >= totalPages;
+    pageButtonsHtml += '<button onclick="changeTablePage(\'' + tableKey + '\', ' + (cfg.page + 1) + ')" ' + (nextDisabled ? 'disabled' : '') +
+      ' class="px-2.5 py-1.5 border rounded-[2px] flex items-center justify-center transition ' +
+      (nextDisabled ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100') + '">' +
+      ICONS.chevronRight + '</button>';
+
+    const sizes = [10, 25, 50, 100];
+    const sizeOptions = sizes.map(s => '<option value="' + s + '" ' + (cfg.pageSize === s ? 'selected' : '') + '>' + s + ' / page</option>').join('');
+
+    container.innerHTML =
+      '<div class="flex items-center gap-3 text-slate-600">' +
+        '<span>Showing <strong class="text-slate-900">' + startIdx + '</strong> to <strong class="text-slate-900">' + endIdx + '</strong> of <strong class="text-slate-900">' + totalItems + '</strong> records</span>' +
+        '<select onchange="changeTablePageSize(\'' + tableKey + '\', this.value)" class="px-2 py-1 border border-slate-300 rounded-[2px] bg-white text-slate-700 focus:outline-none focus:border-blue-600">' +
+          sizeOptions +
+        '</select>' +
+      '</div>' +
+      '<div class="flex items-center gap-1">' + pageButtonsHtml + '</div>';
+  }
+
+  function changeTablePage(tableKey, newPage) {
+    pagination[tableKey].page = Number(newPage);
+    if (tableKey === "inventory") renderInventoryTable();
+    if (tableKey === "logs") renderLogsTable();
+    if (tableKey === "users") renderUsersTable();
+  }
+
+  function changeTablePageSize(tableKey, newSize) {
+    pagination[tableKey].pageSize = Number(newSize);
+    pagination[tableKey].page = 1;
+    if (tableKey === "inventory") renderInventoryTable();
+    if (tableKey === "logs") renderLogsTable();
+    if (tableKey === "users") renderUsersTable();
+  }
+
+  function onInventoryFilterChange() {
+    pagination.inventory.page = 1;
+    renderInventoryTable();
+  }
+
+  function handleLoginSubmit(e) {
+    e.preventDefault();
+    const u = document.getElementById("loginUsername").value.trim();
+    const p = document.getElementById("loginPassword").value.trim();
+    const errBox = document.getElementById("loginErrorBox");
+    const btn = document.getElementById("btnLoginSubmit");
+
+    errBox.classList.add("hidden");
+    btn.disabled = true;
+    btn.innerHTML = ICONS.sync + "<span>Verifying Credentials...</span>";
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = ICONS.login + "<span>Sign In to System</span>";
+        if (res && res.success) {
+          currentUser = res.user;
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+          document.getElementById("loginPassword").value = "";
+          enterAuthenticatedApp();
+        } else {
+          document.getElementById("loginErrorText").textContent = (res && res.message) ? res.message : "Invalid username or password.";
+          errBox.classList.remove("hidden");
+        }
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = ICONS.login + "<span>Sign In to System</span>";
+        document.getElementById("loginErrorText").textContent = "Server error: " + err.message;
+        errBox.classList.remove("hidden");
+      })
+      .apiLogin(u, p);
+  }
+
+  function enterAuthenticatedApp() {
+    document.getElementById("loginScreen").classList.add("hidden");
+    document.getElementById("appShell").classList.remove("hidden");
+    refreshData();
+  }
+
+  function handleLogout() {
+    openLogoutModal();
+  }
+
+  function openLogoutModal() {
+    const modal = document.getElementById("logoutConfirmModal");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+  }
+
+  function closeLogoutModal() {
+    const modal = document.getElementById("logoutConfirmModal");
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+  }
+
+  function confirmLogout() {
+    closeLogoutModal();
+    const userCopy = currentUser;
+    currentUser = null;
+    userAccountsUnlocked = false;
+    sessionStorage.removeItem(SESSION_KEY);
+    document.getElementById("appShell").classList.add("hidden");
+    document.getElementById("loginScreen").classList.remove("hidden");
+    google.script.run.apiLogout(userCopy);
+  }
+
+  function setSyncStatus(mode) {
+    const badge = document.getElementById("syncBadge");
+    if (mode === "syncing") {
+      badge.innerHTML = ICONS.sync + '<span>Syncing...</span>';
+    } else if (mode === "deleting") {
+      badge.innerHTML = ICONS.sync + '<span>Deleting...</span>';
+    } else {
+      badge.innerHTML = '<span class="w-2 h-2 rounded-[2px] bg-emerald-500 inline-block"></span><span>Live Connected</span>';
+    }
+  }
+
+  function refreshData() {
+    setSyncStatus("syncing");
+    google.script.run
+      .withSuccessHandler(function(data) {
+        state = data;
+        document.getElementById("loadingOverlay").classList.add("hidden");
+        document.getElementById("sheetDbLink").href = state.sheetUrl;
+        setSyncStatus("connected");
+        renderAll();
+        switchView(currentView);
+      })
+      .withFailureHandler(function(err) {
+        alert("Error loading database: " + err.message);
+      })
+      .apiGetSystemData();
+  }
+
+  function switchView(view) {
+    if (view === "users" && !userAccountsUnlocked) {
+      openUserGateModal();
+      return;
+    }
+    if (currentView === "users" && view !== "users") {
+      userAccountsUnlocked = false;
+    }
+    currentView = view;
+    ["dashboard", "inventory", "logs", "users"].forEach(v => {
+      document.getElementById("view-" + v).classList.toggle("hidden", v !== view);
+      document.getElementById("nav-" + v).classList.toggle("nav-active", v === view);
+    });
+    const titles = {
+      dashboard: ICONS.dashboard + "<span>Executive Asset Dashboard</span>",
+      inventory: ICONS.inventory + "<span>Master Hardware Inventory</span>",
+      logs: ICONS.logs + "<span>System Audit Logs</span>",
+      users: ICONS.users + "<span>User Accounts & Access Control</span>"
+    };
+    document.getElementById("pageTitle").innerHTML = titles[view];
+  }
+
+  function openUserGateModal() {
+    const modal = document.getElementById("userAuthGateModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    document.getElementById("userGatePassword").value = "";
+    document.getElementById("userGateErrorBox").classList.add("hidden");
+    setTimeout(() => {
+      const inp = document.getElementById("userGatePassword");
+      if (inp) inp.focus();
+    }, 100);
+  }
+
+  function closeUserGateModal() {
+    const modal = document.getElementById("userAuthGateModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    document.getElementById("userGatePassword").value = "";
+    document.getElementById("userGateErrorBox").classList.add("hidden");
+  }
+
+  function cancelUserGateVerification() {
+    closeUserGateModal();
+  }
+
+  function submitUserGateVerification(e) {
+    e.preventDefault();
+    const pass = document.getElementById("userGatePassword").value.trim();
+    if (!pass) return;
+
+    const username = (currentUser && currentUser.username) ? currentUser.username : "admin";
+    const btn = document.getElementById("btnSubmitUserGate");
+    const errBox = document.getElementById("userGateErrorBox");
+    const errText = document.getElementById("userGateErrorText");
+
+    errBox.classList.add("hidden");
+    btn.disabled = true;
+    btn.innerHTML = ICONS.sync + "<span>Verifying...</span>";
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>Verify & Proceed</span>';
+        if (res && res.success) {
+          userAccountsUnlocked = true;
+          closeUserGateModal();
+          switchView("users");
+        } else {
+          errText.textContent = (res && res.message) ? res.message : "Incorrect password. Access denied.";
+          errBox.classList.remove("hidden");
+          document.getElementById("userGatePassword").value = "";
+          document.getElementById("userGatePassword").focus();
+        }
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>Verify & Proceed</span>';
+        errText.textContent = "Server error: " + err.message;
+        errBox.classList.remove("hidden");
+      })
+      .apiVerifyUserPassword(username, pass);
+  }
+
+  function lockUserAccounts() {
+    userAccountsUnlocked = false;
+    switchView("dashboard");
+  }
+
+  function formatPeso(num) {
+    return "₱" + Number(num || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  const DEFAULT_CATEGORIES = ["Desktop", "LAPTOP", "Printer", "Monitor", "Server/Network", "Peripherals"];
+  const DEFAULT_DEPTS = ["PERTSERV, INC.", "EAUC", "HISUMPCO", "La Carlota", "GMC"];
+  const DEFAULT_CONDITIONS = ["Brand New", "2nd hand", "For Repair", "Defective/Retired"];
+
+  function getUniqueCategories() {
+    const set = new Set(DEFAULT_CATEGORIES);
+    (state.assets || []).forEach(a => {
+      if (a.category && a.category.trim()) set.add(a.category.trim());
+    });
+    return Array.from(set);
+  }
+
+  function getUniqueDepts() {
+    const set = new Set(DEFAULT_DEPTS);
+    (state.assets || []).forEach(a => {
+      if (a.dept && a.dept.trim()) set.add(a.dept.trim());
+    });
+    return Array.from(set);
+  }
+
+  function getUniqueConditions() {
+    const set = new Set(DEFAULT_CONDITIONS);
+    (state.assets || []).forEach(a => {
+      if (a.condition && a.condition.trim()) set.add(a.condition.trim());
+    });
+    return Array.from(set);
+  }
+
+  function updateDynamicDropdowns() {
+    const cats = getUniqueCategories();
+    const depts = getUniqueDepts();
+    const conds = getUniqueConditions();
+
+    const filterCat = document.getElementById("filterCategory");
+    if (filterCat) {
+      const cur = filterCat.value;
+      filterCat.innerHTML = '<option value="ALL">All Categories</option>' +
+        cats.map(c => '<option value="' + c + '" ' + (cur.toUpperCase() === c.toUpperCase() ? 'selected' : '') + '>' + c + '</option>').join('');
+    }
+
+    const filterDept = document.getElementById("filterDept");
+    if (filterDept) {
+      const cur = filterDept.value;
+      filterDept.innerHTML = '<option value="ALL">All Departments</option>' +
+        depts.map(d => '<option value="' + d + '" ' + (cur === d ? 'selected' : '') + '>' + d + '</option>').join('');
+    }
+
+    const formCat = document.getElementById("formCategory");
+    if (formCat) {
+      const cur = formCat.value;
+      formCat.innerHTML = cats.map(c => '<option value="' + c + '">' + c + '</option>').join('') +
+        '<option value="__NEW__">+ Add New Category...</option>';
+      if (cur && cur !== "__NEW__") formCat.value = cur;
+    }
+
+    const formDept = document.getElementById("formDept");
+    if (formDept) {
+      const cur = formDept.value;
+      formDept.innerHTML = depts.map(d => '<option value="' + d + '">' + d + '</option>').join('') +
+        '<option value="__NEW__">+ Add New Dept / Area...</option>';
+      if (cur && cur !== "__NEW__") formDept.value = cur;
+    }
+
+    const formCond = document.getElementById("formCondition");
+    if (formCond) {
+      const cur = formCond.value;
+      formCond.innerHTML = conds.map(c => '<option value="' + c + '">' + c + '</option>').join('') +
+        '<option value="__NEW__">+ Add New Condition...</option>';
+      if (cur && cur !== "__NEW__") formCond.value = cur;
+    }
+
+    const transDept = document.getElementById("transferNewDept");
+    if (transDept) {
+      const cur = transDept.value;
+      transDept.innerHTML = depts.map(d => '<option value="' + d + '">' + d + '</option>').join('') +
+        '<option value="__NEW__">+ Add New Dept / Area...</option>';
+      if (cur && cur !== "__NEW__") transDept.value = cur;
+    }
+  }
+
+  function handleSelectChange(selectId, customInputId) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customInputId);
+    if (!sel || !inp) return;
+    if (sel.value === "__NEW__") {
+      inp.classList.remove("hidden");
+      inp.focus();
+    } else {
+      inp.classList.add("hidden");
+      inp.value = "";
+    }
+  }
+
+  function toggleCustomInput(selectId, customInputId) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customInputId);
+    if (!sel || !inp) return;
+    if (inp.classList.contains("hidden")) {
+      sel.value = "__NEW__";
+      inp.classList.remove("hidden");
+      inp.focus();
+    } else {
+      inp.classList.add("hidden");
+      inp.value = "";
+      if (sel.options.length > 0) sel.selectedIndex = 0;
+    }
+  }
+
+  function setDropdownValueOrAdd(selectId, val) {
+    const sel = document.getElementById(selectId);
+    if (!sel || !val) return;
+    const cleanVal = String(val).trim();
+    let found = false;
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value.toLowerCase() === cleanVal.toLowerCase()) {
+        sel.selectedIndex = i;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      const opt = document.createElement("option");
+      opt.value = cleanVal;
+      opt.textContent = cleanVal;
+      sel.insertBefore(opt, sel.options[sel.options.length - 1]);
+      sel.value = cleanVal;
+    }
+  }
+
+  function renderAll() {
+    updateDynamicDropdowns();
+    renderDashboard();
+    renderInventoryTable();
+    renderLogsTable();
+    renderUsersTable();
+  }
+
+  function renderDashboard() {
+    const assets = state.assets;
+    const totalVal = assets.reduce((sum, a) => sum + (Number(a.totalValue) || 0), 0);
+    const desktops = assets.filter(a => a.category.toUpperCase() === "DESKTOP").length;
+    const laptops = assets.filter(a => a.category.toUpperCase() === "LAPTOP").length;
+    const active = assets.filter(a => a.status === "Active").length;
+    const returnedOrStock = assets.filter(a => a.status !== "Active").length;
+    const secondHand = assets.filter(a => a.condition.toLowerCase().includes("2nd")).length;
+
+    document.getElementById("kpiTotalValue").textContent = formatPeso(totalVal);
+    document.getElementById("kpiTotalUnits").textContent = assets.length;
+    document.getElementById("kpiCategorySplit").textContent = desktops + " Desktops • " + laptops + " Laptops";
+    document.getElementById("kpiActiveUnits").textContent = active;
+    document.getElementById("kpiReturnedStock").textContent = returnedOrStock;
+    document.getElementById("kpiSecondHand").textContent = secondHand + " 2nd Hand Units";
+
+    const depts = getUniqueDepts();
+    const deptHtml = depts.map(d => {
+      const count = assets.filter(a => a.dept === d).length;
+      const pct = assets.length ? Math.round((count / assets.length) * 100) : 0;
+      return '<div onclick="quickFilterDept(\'' + d + '\')" class="cursor-pointer group hover:bg-slate-50 p-1.5 -mx-1.5 rounded-[2px] transition" title="Filter inventory by ' + d + '">' +
+        '<div class="flex justify-between text-xs font-medium mb-1"><span class="group-hover:text-blue-700 group-hover:font-semibold transition">' + d + '</span><span class="font-bold">' + count + ' units (' + pct + '%)</span></div>' +
+        '<div class="w-full bg-slate-100 h-2 rounded-[2px] overflow-hidden"><div class="bg-blue-600 h-2 group-hover:bg-blue-700 transition" style="width:' + pct + '%"></div></div>' +
+      '</div>';
+    }).join("");
+    document.getElementById("deptBreakdown").innerHTML = deptHtml;
+
+    const brandNew = assets.length - secondHand;
+    document.getElementById("catBreakdown").innerHTML =
+      '<div class="flex justify-between items-center py-1.5 border-b"><span class="flex items-center gap-2">' + ICONS.desktop + '<span>Desktop Computers</span></span><span class="font-bold">' + desktops + '</span></div>' +
+      '<div class="flex justify-between items-center py-1.5 border-b"><span class="flex items-center gap-2">' + ICONS.laptop + '<span>Laptop Units</span></span><span class="font-bold">' + laptops + '</span></div>' +
+      '<div class="flex justify-between items-center py-1.5 border-b"><span class="flex items-center gap-2">' + ICONS.badgeNew + '<span>Brand New Condition</span></span><span class="font-bold text-emerald-700">' + brandNew + '</span></div>' +
+      '<div class="flex justify-between items-center py-1.5"><span class="flex items-center gap-2">' + ICONS.recycle + '<span>2nd Hand Condition</span></span><span class="font-bold text-amber-700">' + secondHand + '</span></div>';
+
+    const recent = assets.slice(-5).reverse();
+    document.getElementById("recentAssetsList").innerHTML = recent.map(a =>
+      '<div class="p-2 rounded-[2px] bg-slate-50 border border-slate-200 flex items-center justify-between">' +
+        '<div><span class="font-bold text-blue-900">' + a.idTag + '</span> — ' + (a.name || "In Stock") +
+        '<div class="text-slate-500">' + a.description + '</div></div>' +
+        '<button onclick="openAssetModal(' + a.rowNumber + ')" class="text-blue-600 hover:underline font-medium">Edit</button>' +
+      '</div>'
+    ).join("");
+
+    const deptCardsHtml = depts.map(d => {
+      const deptAssets = assets.filter(a => a.dept === d);
+      const count = deptAssets.length;
+      const deptVal = deptAssets.reduce((sum, a) => sum + (Number(a.totalValue) || 0), 0);
+      const activeCount = deptAssets.filter(a => a.status === "Active").length;
+      return '<div onclick="quickFilterDept(\'' + d + '\')" class="p-3.5 rounded-[2px] bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-500 shadow-sm hover:shadow transition cursor-pointer group flex flex-col justify-between">' +
+        '<div>' +
+          '<div class="flex items-center justify-between mb-1">' +
+            '<span class="font-bold text-xs text-slate-800 group-hover:text-blue-900 truncate" title="' + d + '">' + d + '</span>' +
+            '<span class="text-[11px] font-bold px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded-[2px] shrink-0">' + count + '</span>' +
+          '</div>' +
+          '<div class="text-[11px] text-slate-500 mb-2">' + activeCount + ' Active • ' + formatPeso(deptVal) + '</div>' +
+        '</div>' +
+        '<div class="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-semibold text-blue-700 group-hover:text-blue-800">' +
+          '<span>Filter Hardware</span>' +
+          '<svg class="w-3.5 h-3.5 transform group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+    const deptCardsContainer = document.getElementById("deptQuickActionCards");
+    if (deptCardsContainer) deptCardsContainer.innerHTML = deptCardsHtml;
+  }
+
+  function quickFilterDept(deptName) {
+    document.getElementById("searchInput").value = "";
+    document.getElementById("filterCategory").value = "ALL";
+    document.getElementById("filterStatus").value = "ALL";
+    document.getElementById("filterDept").value = deptName;
+    pagination.inventory.page = 1;
+    switchView("inventory");
+    renderInventoryTable();
+  }
+
+  function renderInventoryTable() {
+    const q = document.getElementById("searchInput").value.toLowerCase();
+    const cat = document.getElementById("filterCategory").value;
+    const dept = document.getElementById("filterDept").value;
+    const stat = document.getElementById("filterStatus").value;
+
+    const filtered = state.assets.filter(a => {
+      const matchQ = (a.idTag + " " + a.name + " " + a.description + " " + a.supplier + " " + a.serialNo + " " + a.room).toLowerCase().includes(q);
+      const matchCat = (cat === "ALL") || (a.category.toUpperCase() === cat.toUpperCase());
+      const matchDept = (dept === "ALL") || (a.dept === dept);
+      const matchStat = (stat === "ALL") || (a.status === stat);
+      return matchQ && matchCat && matchDept && matchStat;
+    }).sort((a, b) => b.rowNumber - a.rowNumber);
+
+    renderPaginationBar("inventory", filtered.length, "inventoryPagination");
+
+    const tbody = document.getElementById("inventoryTableBody");
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="11" class="text-center py-8 text-slate-400">No matching hardware records found.</td></tr>';
+      return;
+    }
+
+    const cfg = pagination.inventory;
+    const startIdx = (cfg.page - 1) * cfg.pageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + cfg.pageSize);
+
+    tbody.innerHTML = pageItems.map(a => {
+      const badge = a.status === "Active"
+        ? '<span class="px-2 py-0.5 rounded-[2px] text-[11px] font-semibold bg-emerald-100 text-emerald-800">Active</span>'
+        : (a.status === "Returned"
+          ? '<span class="px-2 py-0.5 rounded-[2px] text-[11px] font-semibold bg-orange-100 text-orange-800">Returned</span>'
+          : '<span class="px-2 py-0.5 rounded-[2px] text-[11px] font-semibold bg-amber-100 text-amber-800">In Stock</span>');
+
+      return '<tr class="hover:bg-blue-50/50 transition">' +
+        '<td class="py-2.5 px-3 text-slate-400 font-medium">' + a.itemNo + '</td>' +
+        '<td class="py-2.5 px-3 font-bold text-blue-900 whitespace-nowrap">' + a.idTag + '</td>' +
+        '<td class="py-2.5 px-3 font-medium text-slate-800">' + (a.name || '<span class="italic text-slate-400">In Stock</span>') + '</td>' +
+        '<td class="py-2.5 px-3 text-slate-700">' + a.description + (a.supplier ? '<div class="text-[10px] text-slate-400">Supplier: ' + a.supplier + '</div>' : '') + '</td>' +
+        '<td class="py-2.5 px-3"><span class="px-2 py-0.5 bg-slate-100 rounded-[2px] font-medium">' + a.category + '</span></td>' +
+        '<td class="py-2.5 px-3">' + a.dept + (a.room ? '<div class="text-[10px] text-slate-400">' + a.room + '</div>' : '') + '</td>' +
+        '<td class="py-2.5 px-3 whitespace-nowrap"><div>In: ' + (a.dateIssuedDisplay || '—') + '</div>' + (a.dateReturnDisplay ? '<div class="text-orange-700 font-medium">Out: ' + a.dateReturnDisplay + '</div>' : '') + '</td>' +
+        '<td class="py-2.5 px-3">' + a.condition + '</td>' +
+        '<td class="py-2.5 px-3 text-right font-semibold whitespace-nowrap">' + formatPeso(a.totalValue) + '</td>' +
+        '<td class="py-2.5 px-3 text-center">' + badge + '</td>' +
+        '<td class="py-2.5 px-3 text-center whitespace-nowrap space-x-1">' +
+          '<button onclick="openAssetModal(' + a.rowNumber + ')" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-[2px] font-medium">Edit</button>' +
+          '<button onclick="openTransferModal(' + a.rowNumber + ')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-[2px] font-medium">Transfer</button>' +
+          '<button onclick="confirmDeleteAsset(' + a.rowNumber + ', \'' + a.idTag + '\')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-[2px] font-medium">Del</button>' +
+        '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  function resetFilters() {
+    document.getElementById("searchInput").value = "";
+    document.getElementById("filterCategory").value = "ALL";
+    document.getElementById("filterDept").value = "ALL";
+    document.getElementById("filterStatus").value = "ALL";
+    pagination.inventory.page = 1;
+    renderInventoryTable();
+  }
+
+  function renderLogsTable() {
+    const logs = state.logs || [];
+    renderPaginationBar("logs", logs.length, "logsPagination");
+
+    const tbody = document.getElementById("logsTableBody");
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">No audit logs recorded yet.</td></tr>';
+      return;
+    }
+
+    const cfg = pagination.logs;
+    const startIdx = (cfg.page - 1) * cfg.pageSize;
+    const pageItems = logs.slice(startIdx, startIdx + cfg.pageSize);
+
+    tbody.innerHTML = pageItems.map(l =>
+      '<tr class="hover:bg-slate-50">' +
+        '<td class="py-2.5 px-4 whitespace-nowrap text-slate-500">' + l.timestamp + '</td>' +
+        '<td class="py-2.5 px-4 font-bold text-blue-900">' + l.action + '</td>' +
+        '<td class="py-2.5 px-4 font-semibold">' + l.idTag + '</td>' +
+        '<td class="py-2.5 px-4">' + l.custodian + '</td>' +
+        '<td class="py-2.5 px-4">' + l.category + '</td>' +
+        '<td class="py-2.5 px-4">' + l.dept + '</td>' +
+        '<td class="py-2.5 px-4 text-slate-600">' + l.notes + '</td>' +
+      '</tr>'
+    ).join("");
+  }
+
+  function renderUsersTable() {
+    const users = state.users || [];
+    renderPaginationBar("users", users.length, "usersPagination");
+
+    const tbody = document.getElementById("usersTableBody");
+    if (!users.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">No user accounts found.</td></tr>';
+      return;
+    }
+
+    const cfg = pagination.users;
+    const startIdx = (cfg.page - 1) * cfg.pageSize;
+    const pageItems = users.slice(startIdx, startIdx + cfg.pageSize);
+
+    tbody.innerHTML = pageItems.map(u => {
+      const badge = u.status === "Active"
+        ? '<span class="px-2 py-0.5 rounded-[2px] text-[11px] font-semibold bg-emerald-100 text-emerald-800">Active</span>'
+        : '<span class="px-2 py-0.5 rounded-[2px] text-[11px] font-semibold bg-rose-100 text-rose-800">Disabled</span>';
+      return '<tr class="hover:bg-slate-50">' +
+        '<td class="py-2.5 px-4 font-bold text-blue-900">@' + u.username + '</td>' +
+        '<td class="py-2.5 px-4 font-medium">' + u.fullName + '</td>' +
+        '<td class="py-2.5 px-4"><span class="px-2 py-0.5 bg-slate-100 rounded-[2px] font-medium">' + u.role + '</span></td>' +
+        '<td class="py-2.5 px-4">' + badge + '</td>' +
+        '<td class="py-2.5 px-4 text-slate-500">' + (u.createdAt || '—') + '</td>' +
+        '<td class="py-2.5 px-4 text-center space-x-1">' +
+          '<button onclick="openUserModal(\'' + u.username + '\')" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-[2px] font-medium">Edit</button>' +
+          '<button onclick="confirmDeleteUser(' + u.rowNumber + ', \'' + u.username + '\')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-[2px] font-medium">Del</button>' +
+        '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  let editingUserUsername = null;
+
+  function openUserModal(username) {
+    const modal = document.getElementById("userModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+    const passInput = document.getElementById("userFormPassword");
+    passInput.value = "";
+
+    if (username) {
+      editingUserUsername = username;
+      const u = state.users.find(x => x.username === username);
+      if (u) {
+        document.getElementById("userFormUsername").value = u.username;
+        document.getElementById("userFormUsername").readOnly = true;
+        const passLabel = document.getElementById("userFormPasswordLabel");
+        if (passLabel) passLabel.textContent = "New Password (Optional)";
+        passInput.placeholder = "Leave blank to keep existing password";
+        document.getElementById("userFormFullName").value = u.fullName;
+        document.getElementById("userFormRole").value = u.role || "IT Admin";
+        document.getElementById("userFormStatus").value = u.status || "Active";
+      }
+    } else {
+      editingUserUsername = null;
+      document.getElementById("userFormUsername").value = "";
+      document.getElementById("userFormUsername").readOnly = false;
+      const passLabel = document.getElementById("userFormPasswordLabel");
+      if (passLabel) passLabel.textContent = "Password *";
+      passInput.placeholder = "Enter account password";
+      document.getElementById("userFormFullName").value = "";
+      document.getElementById("userFormRole").value = "IT Admin";
+      document.getElementById("userFormStatus").value = "Active";
+    }
+  }
+
+  function closeUserModal() {
+    const modal = document.getElementById("userModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  function submitUserForm() {
+    const username = document.getElementById("userFormUsername").value.trim();
+    const password = document.getElementById("userFormPassword").value.trim();
+    const fullName = document.getElementById("userFormFullName").value.trim();
+    if (!username || !fullName) {
+      alert("Please fill in Username and Full Name.");
+      return;
+    }
+    if (!editingUserUsername && !password) {
+      alert("Please enter a password for the new user account.");
+      return;
+    }
+
+    const btn = document.getElementById("btnSaveUser");
+    btn.disabled = true;
+    btn.innerHTML = ICONS.sync + "<span>Saving...</span>";
+
+    const payload = {
+      username: username,
+      password: password,
+      fullName: fullName,
+      role: document.getElementById("userFormRole").value,
+      status: document.getElementById("userFormStatus").value
+    };
+
+    google.script.run.withSuccessHandler(function(newData) {
+      state = newData;
+      btn.disabled = false;
+      btn.innerHTML = ICONS.check + "<span>Save User Account</span>";
+      closeUserModal();
+      renderAll();
+    }).apiSaveUser(payload);
+  }
+
+  function confirmDeleteUser(rowNumber, username) {
+    if (state.users.length <= 1) {
+      alert("You cannot delete the last remaining admin account.");
+      return;
+    }
+    if (!confirm("Delete user account @" + username + "?")) return;
+    setSyncStatus("deleting");
+    google.script.run.withSuccessHandler(function(newData) {
+      state = newData;
+      setSyncStatus("connected");
+      renderAll();
+    }).apiDeleteUser(rowNumber);
+  }
+
+  function autoFillNextId() {
+    if (document.getElementById("formRowNumber").value) return;
+    const yr = document.getElementById("formYearSeries").value;
+    document.getElementById("formIdTag").value = (yr === "2026") ? state.nextId2026 : state.nextId2025;
+  }
+
+  function openAssetModal(rowNumber) {
+    updateDynamicDropdowns();
+    const modal = document.getElementById("assetModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+    const custCat = document.getElementById("formCategoryCustom");
+    if (custCat) { custCat.classList.add("hidden"); custCat.value = ""; }
+    const custDept = document.getElementById("formDeptCustom");
+    if (custDept) { custDept.classList.add("hidden"); custDept.value = ""; }
+    const custCond = document.getElementById("formConditionCustom");
+    if (custCond) { custCond.classList.add("hidden"); custCond.value = ""; }
+
+    if (rowNumber) {
+      const a = state.assets.find(x => x.rowNumber === rowNumber);
+      document.getElementById("assetModalTitle").innerHTML = ICONS.edit + '<span>Edit Hardware Record — ' + a.idTag + '</span>';
+      document.getElementById("formRowNumber").value = a.rowNumber;
+      document.getElementById("formIdTag").value = a.idTag;
+
+      setDropdownValueOrAdd("formCategory", a.category);
+      setDropdownValueOrAdd("formDept", a.dept);
+      setDropdownValueOrAdd("formCondition", a.condition);
+
+      document.getElementById("formName").value = a.name;
+      document.getElementById("formDescription").value = a.description;
+      document.getElementById("formRoom").value = a.room;
+      document.getElementById("formDateIssued").value = a.dateIssued;
+      document.getElementById("formDateReturn").value = a.dateReturn;
+      document.getElementById("formPurchaseDate").value = a.purchaseDate;
+      document.getElementById("formWarrantyExp").value = a.warrantyExp;
+      document.getElementById("formSupplier").value = a.supplier;
+      document.getElementById("formUnitValue").value = a.unitValue;
+      document.getElementById("formQty").value = a.qty;
+      document.getElementById("formModelNo").value = a.modelNo;
+      document.getElementById("formSerialNo").value = a.serialNo;
+      document.getElementById("formPhotoLink").value = a.photoLink;
+    } else {
+      document.getElementById("assetModalTitle").innerHTML = ICONS.plus + '<span>Add New Hardware Asset</span>';
+      document.getElementById("formRowNumber").value = "";
+      document.getElementById("formYearSeries").value = "2026";
+      autoFillNextId();
+      document.getElementById("formCategory").value = "Desktop";
+      document.getElementById("formName").value = "";
+      document.getElementById("formDescription").value = "";
+      document.getElementById("formDept").value = "PERTSERV, INC.";
+      document.getElementById("formRoom").value = "";
+      document.getElementById("formCondition").value = "Brand New";
+      document.getElementById("formDateIssued").value = new Date().toISOString().split("T")[0];
+      document.getElementById("formDateReturn").value = "";
+      document.getElementById("formPurchaseDate").value = "";
+      document.getElementById("formWarrantyExp").value = "";
+      document.getElementById("formSupplier").value = "";
+      document.getElementById("formUnitValue").value = "";
+      document.getElementById("formQty").value = "1";
+      document.getElementById("formModelNo").value = "";
+      document.getElementById("formSerialNo").value = "";
+      document.getElementById("formPhotoLink").value = "";
+    }
+  }
+
+  function closeAssetModal() {
+    const modal = document.getElementById("assetModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  function submitAssetForm() {
+    const desc = document.getElementById("formDescription").value.trim();
+    if (!desc) { alert("Please enter the Hardware Description / Specs."); return; }
+
+    const selCat = document.getElementById("formCategory");
+    const custCat = document.getElementById("formCategoryCustom");
+    let category = selCat.value;
+    if (category === "__NEW__" || (custCat && !custCat.classList.contains("hidden"))) {
+      category = (custCat ? custCat.value.trim() : "") || category;
+    }
+    if (category === "__NEW__" || !category) {
+      alert("Please enter a category or select an existing one.");
+      if (custCat) custCat.focus();
+      return;
+    }
+
+    const selDept = document.getElementById("formDept");
+    const custDept = document.getElementById("formDeptCustom");
+    let dept = selDept.value;
+    if (dept === "__NEW__" || (custDept && !custDept.classList.contains("hidden"))) {
+      dept = (custDept ? custDept.value.trim() : "") || dept;
+    }
+    if (dept === "__NEW__" || !dept) {
+      alert("Please enter a department or select an existing one.");
+      if (custDept) custDept.focus();
+      return;
+    }
+
+    const selCond = document.getElementById("formCondition");
+    const custCond = document.getElementById("formConditionCustom");
+    let condition = selCond.value;
+    if (condition === "__NEW__" || (custCond && !custCond.classList.contains("hidden"))) {
+      condition = (custCond ? custCond.value.trim() : "") || condition;
+    }
+    if (condition === "__NEW__" || !condition) {
+      alert("Please enter a condition or select an existing one.");
+      if (custCond) custCond.focus();
+      return;
+    }
+
+    const btn = document.getElementById("btnSaveAsset");
+    btn.disabled = true;
+    btn.innerHTML = ICONS.sync + "<span>Saving...</span>";
+
+    const payload = {
+      rowNumber: document.getElementById("formRowNumber").value,
+      idTag: document.getElementById("formIdTag").value,
+      category: category,
+      name: document.getElementById("formName").value,
+      description: desc,
+      dept: dept,
+      room: document.getElementById("formRoom").value,
+      condition: condition,
+      dateIssued: document.getElementById("formDateIssued").value,
+      dateReturn: document.getElementById("formDateReturn").value,
+      purchaseDate: document.getElementById("formPurchaseDate").value,
+      warrantyExp: document.getElementById("formWarrantyExp").value,
+      supplier: document.getElementById("formSupplier").value,
+      price: document.getElementById("formUnitValue").value,
+      unitValue: document.getElementById("formUnitValue").value,
+      qty: document.getElementById("formQty").value,
+      modelNo: document.getElementById("formModelNo").value,
+      serialNo: document.getElementById("formSerialNo").value,
+      photoLink: document.getElementById("formPhotoLink").value
+    };
+
+    google.script.run.withSuccessHandler(function(newData) {
+      state = newData;
+      btn.disabled = false;
+      btn.innerHTML = ICONS.check + "<span>Save Hardware Record</span>";
+      closeAssetModal();
+      if (!payload.rowNumber) pagination.inventory.page = 1;
+      renderAll();
+    }).apiSaveAsset(payload);
+  }
+
+  function openTransferModal(selectedRowNumber) {
+    updateDynamicDropdowns();
+    const sel = document.getElementById("transferRowSelect");
+    sel.innerHTML = "";
+    state.assets.filter(a => a.status !== "Returned").forEach(a => {
+      const opt = document.createElement("option");
+      opt.value = a.rowNumber;
+      opt.textContent = a.idTag + " — " + (a.name || "In Stock") + " (" + a.description + ")";
+      sel.appendChild(opt);
+    });
+    if (selectedRowNumber) sel.value = selectedRowNumber;
+
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("transferReturnDate").value = today;
+    document.getElementById("transferReissueDate").value = today;
+    document.getElementById("transferNewEmployee").value = "";
+    document.getElementById("transferNewRoom").value = "";
+    document.getElementById("transferNotes").value = "";
+
+    const custTransDept = document.getElementById("transferNewDeptCustom");
+    if (custTransDept) {
+      custTransDept.classList.add("hidden");
+      custTransDept.value = "";
+    }
+
+    const modal = document.getElementById("transferModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeTransferModal() {
+    const modal = document.getElementById("transferModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  function toggleTransferFields() {
+    const type = document.getElementById("transferActionType").value;
+    document.getElementById("reissueBlock").classList.toggle("hidden", type === "RETURN_ONLY");
+  }
+
+  function submitTransferForm() {
+    const actionType = document.getElementById("transferActionType").value;
+    const newEmp = document.getElementById("transferNewEmployee").value.trim();
+    if (actionType === "REISSUE" && !newEmp) {
+      alert("Please enter the New Custodian / Employee Name.");
+      return;
+    }
+
+    const selDept = document.getElementById("transferNewDept");
+    const custDept = document.getElementById("transferNewDeptCustom");
+    let newDept = selDept.value;
+    if (newDept === "__NEW__" || (custDept && !custDept.classList.contains("hidden"))) {
+      newDept = (custDept ? custDept.value.trim() : "") || newDept;
+    }
+    if (actionType === "REISSUE" && (newDept === "__NEW__" || !newDept)) {
+      alert("Please enter a new department name or select an existing one.");
+      if (custDept) custDept.focus();
+      return;
+    }
+
+    const btn = document.getElementById("btnConfirmTransfer");
+    btn.disabled = true;
+    btn.innerHTML = ICONS.sync + "<span>Processing...</span>";
+
+    const payload = {
+      rowNumber: document.getElementById("transferRowSelect").value,
+      actionType: actionType,
+      returnDate: document.getElementById("transferReturnDate").value,
+      newEmployee: newEmp,
+      newDept: newDept,
+      newRoom: document.getElementById("transferNewRoom").value,
+      reissueDate: document.getElementById("transferReissueDate").value,
+      notes: document.getElementById("transferNotes").value
+    };
+
+    google.script.run.withSuccessHandler(function(newData) {
+      state = newData;
+      btn.disabled = false;
+      btn.innerHTML = ICONS.check + "<span>Confirm Action</span>";
+      closeTransferModal();
+      if (actionType === "REISSUE") pagination.inventory.page = 1;
+      renderAll();
+    }).apiReturnOrTransfer(payload);
+  }
+
+  function confirmDeleteAsset(rowNumber, idTag) {
+    if (!confirm("Are you sure you want to permanently delete asset " + idTag + "?")) return;
+    setSyncStatus("deleting");
+    google.script.run.withSuccessHandler(function(newData) {
+      state = newData;
+      setSyncStatus("connected");
+      renderAll();
+    }).apiDeleteAsset(rowNumber);
+  }
+</script>
